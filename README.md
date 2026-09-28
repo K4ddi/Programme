@@ -26,7 +26,3 @@ Das Repository kann je nach Aufgabenstellung und Semesterverlauf weitere Ordner,
 ## Hinweis
 
 Dieses Repository ist ausschließlich für akademische Zwecke im Rahmen des Studiums angelegt.
-
----
-
-Autor: Studienprojekt im Modul Dynamische Programmiersprachen
