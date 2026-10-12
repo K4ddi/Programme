@@ -1,47 +1,67 @@
-Coffee_Menu = { 
-    "Espresso" : "3.00",
-    "Latte" : "5.00",
-    "Cappuccino" : "4.50"}
+coffee_menu = {
+    "1": ["Latte", 5.00],
+    "2": ["Espresso", 3.00],
+    "3": ["Cappuccino", 4.50]
+}
 
-while(1):
-    print("Welcome to the Coffee Machine! \n")
+accepted_coins = {
+    "10": 0.10,
+    "20": 0.20,
+    "50": 0.50,
+    "1": 1.00,
+    "2": 2.00
+}
 
-    i = 1
-    for item in Coffee_Menu:
-        print(str(i)+ ". " + item + ": " + Coffee_Menu[item] + "€")
-        i+= 1
+while True:
+    print("\nCoffee Machine")
+    for number in coffee_menu:
+        print(number + ": " + coffee_menu[number][0] + " - "
+              + str(coffee_menu[number][1]) + " Euro")
+    print("off: Turn off the machine")
+
+    selection = input("Please select an item: ").lower()
+
+    if selection == "off":
+        print("Coffee machine turned off.")
+        while True:
+            selection = input("Type 'on' to turn on the machine: ").lower()
+            if selection == "on":
+                print("Coffee machine turned on.")
+                break
+        continue
+
+    if selection not in coffee_menu:
+        print("Invalid selection.")
+        continue
+
+    coffee = coffee_menu[selection][0]
+    price = coffee_menu[selection][1]
+    print("Price: " + str(price) + " Euro")
+    print("Accepted coins: 10, 20, 50 Cent or 1, 2 Euro")
+    print("Enter 0 to cancel.")
 
     money = 0
-    while True:
-        scan = int(input("Please Select an Item: "))
-        if(scan < 1 or scan >= len(Coffee_Menu)):
-            print("Invalid Selection")
-        else:
+    cancelled = False
+    while money < price:
+        coin = input("Insert a coin: ").lower()
+
+        if coin == "0":
+            print("Order cancelled.")
+            print("Refund: " + str(round(money, 2)) + " Euro")
+            cancelled = True
             break
-        
-    if(scan == 1):
-        print("You have selected Espresso. Please pay 3.00€")
-        money = 3.00
-    elif(scan == 2):
-        print("You have selected Latte. Please pay 5.00€")
-        money = 5.00
-    elif(scan == 3):
-        print("You have selected Cappuccino. Please pay 4.50€")
-        money = 4.50
 
-    while True:
-        scan2 = input("Please insert the correct amount of money: ")
-        if(float(scan2) >= money):
-            print("Thank you for your payment. Your coffee is being prepared.")
-            break
-        elif(float(scan2) < money):
-            print("Insufficient funds. Please insert the correct amount.")
+        if coin not in accepted_coins:
+            print("This coin is not accepted.")
+            continue
 
+        money += accepted_coins[coin]
+        print("Money inserted: " + str(round(money, 2)) + " Euro")
 
-    print("Do you want another coffee? (y/n)")
-    scan3 = input("y/n: ")
-    if(scan3 == "y"):
+    if cancelled:
         continue
-    elif(scan3 == "n"):
-        print("Thank you for using the Coffee Machine. Have a great day!")
-        break
+
+    if money > price:
+        print("Change: " + str(round(money - price, 2)) + " Euro")
+
+    print("Pouring your " + coffee + ". Enjoy!")
