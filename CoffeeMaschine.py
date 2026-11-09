@@ -1,5 +1,10 @@
+from datetime import datetime
+import signal
+import sys
+
+
 coffee_menu = {
-    # Getränke mit Preis und Zutatenbedarf (dictionary)
+    # Getränke und Zutaten
     "1": {
         "name": "Latte Macchiato",
         "price": 5.00,
@@ -26,14 +31,14 @@ accepted_coins = {
 }
 
 resources = {
-    # Aktueller Füllstand der Zutaten
+    # Aktueller Bestand
     "water": 2000,
     "coffee": 500,
     "oat_milk": 1000
 }
 
 resource_capacities = resources.copy()
-# Maximale Füllmenge der Behälter
+# Maximale Mengen
 resource_names = {
     "water": "water tank",
     "coffee": "coffee grinder",
@@ -41,17 +46,20 @@ resource_names = {
 }
 
 cash_drawer = {
-    # Anzahl der Münzen je Fach
+    # Münzen im Fach
     "10": 10,
     "20": 10,
     "50": 10,
     "1": 10,
     "2": 10
 }
+money_collected = 0.00
+report_file = "report.txt"
+replenishment_log = "replenishment.log"
 
 
 def missing_resources(ingredients):
-    # Fehlt eine zutat für das gewählte Getränk?
+    # Fehlende Zutaten prüfen
     return [
         resource for resource, amount in ingredients.items()
         if resources[resource] < amount
@@ -59,19 +67,60 @@ def missing_resources(ingredients):
 
 
 def use_resources(ingredients):
-    # Zutaten nach der Ausgabe abziehen
+    # Zutaten abziehen
     for resource, amount in ingredients.items():
         resources[resource] -= amount
 
 
 def refill_resources():
-    # Alle Zutaten auf die Maximalkapazität auffüllen
+    # Zutaten auffüllen
     for resource, capacity in resource_capacities.items():
         resources[resource] = capacity
 
 
-while True:
-    # Menu
+def create_report():
+    # Report speichern
+    report_lines = [
+        "Coffee Machine Report",
+        "====================",
+        f"Water: {resources['water']} ml",
+        f"Coffee: {resources['coffee']} g",
+        f"Oat milk: {resources['oat_milk']} ml",
+        f"Money collected: {money_collected:.2f} Euro"
+    ]
+    report = "\n".join(report_lines)
+
+    print("\n" + report)
+    with open(report_file, "w", encoding="utf-8") as file:
+        file.write(report + "\n")
+
+
+def log_replenishment():
+    # Nachfüllen protokollieren
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with open(replenishment_log, "a", encoding="utf-8") as file:
+        file.write(f"{timestamp} - Resources replenished\n")
+
+
+def clear_screen():
+    # Bildschirm leeren
+    print("\033[2J\033[H", end="")
+
+
+def wait_for_continue():
+    # Ausgabe anzeigen
+    input("\nEnter drücken, um fortzufahren...")
+
+
+def stop_machine(signal_number, frame):
+    # Strg+C abfangen
+    print("\nCoffee machine stopped.")
+    sys.exit(0)
+
+
+def show_menu():
+    # Menü anzeigen
+    clear_screen()
     print("\n" + "=" * 40)
     print("           COFFEE MACHINE")
     print("=" * 40)
@@ -84,49 +133,25 @@ while True:
         print(f"{number:<5}{item['name']:<22}{item['price']:>7.2f} Euro")
     print("-" * 40)
     print("Befehle:")
-    print("  refill  - Alle Zutaten auffüllen")
-    print("  off     - Maschine ausschalten")
+    print("  report     - Füllstände und Umsatz anzeigen")
+    print("  replenish  - Alle Zutaten auffüllen")
+    print("  off        - Maschine ausschalten")
     print("=" * 40)
 
-    selection = input("Bitte Getränk oder Befehl auswählen: ").lower()
 
-    if selection == "refill":
-        # Nachfüllbefehl ausführen
-        refill_resources()
-        print("Water tank, coffee grinder and oat milk tank refilled.")
-        continue
+def replenish():
+    # Zutaten auffüllen
+    refill_resources()
+    log_replenishment()
+    print("Water tank, coffee grinder and oat milk tank replenished.")
 
-    if selection == "off":
-        print("Coffee machine turned off.")
-        while True:
-            selection = input("Type 'on' to turn on the machine: ").lower()
-            if selection == "on":
-                print("Coffee machine turned on.")
-                break
-        continue
 
-    if selection not in coffee_menu:
-        print("Invalid selection.")
-        continue
-
-    item = coffee_menu[selection]
-    coffee = item["name"]
-    price = item["price"]
-
-    # Ressourcen vor der Zahlung prüfen
-    missing = missing_resources(item["ingredients"])
-    if missing:
-        missing_names = ", ".join(resource_names[resource] for resource in missing)
-        print("The selected coffee cannot be prepared.")
-        print("Please refill: " + missing_names + ".")
-        continue
-
+def take_payment(price):
     print("Price: " + str(price) + " Euro")
     print("Accepted coins: 10, 20, 50 Cent or 1, 2 Euro")
     print("Enter 0 to cancel.")
 
     money = 0
-    cancelled = False
     inserted_coins = []
     while money < price:
         coin = input("Insert a coin: ").lower()
@@ -134,8 +159,7 @@ while True:
         if coin == "0":
             print("Order cancelled.")
             print("Refund: " + str(round(money, 2)) + " Euro")
-            cancelled = True
-            break
+            return None
 
         if coin not in accepted_coins:
             print("This coin is not accepted.")
@@ -145,27 +169,68 @@ while True:
         inserted_coins.append(coin)
         print("Money inserted: " + str(round(money, 2)) + " Euro")
 
-    if cancelled:
-        continue
-
     if money > price:
         print("Change: " + str(round(money - price, 2)) + " Euro")
 
-    # Eingeworfene Münzen in die Fächer legen
     for coin in inserted_coins:
         cash_drawer[coin] += 1
-    # Umsatz und Ressourcen aktualisieren
+    return money
+
+
+def serve_coffee(item):
+    global money_collected
+
+    price = item["price"]
+    payment = take_payment(price)
+    if payment is None:
+        return
+
+    # Umsatz und Bestand aktualisieren
     money_collected += price
     use_resources(item["ingredients"])
 
-    print("Pouring your " + coffee + ". Enjoy!")
+    print("Pouring your " + item["name"] + ". Enjoy!")
     print("Do you want to order another coffee? (yes/no)")
-    another_order = input().lower()
-    if another_order != "yes":
-        print("Thank you for using the coffee machine. Coffee machine turned off.")
-        # Maschine wieder einschalten
-        while True:
-            selection = input("Type 'on' to turn on the machine: ").lower()
-            if selection == "on":
-                print("Coffee machine turned on.")
-                break
+    return input().lower() == "yes"
+
+
+def turn_machine_on():
+    print("Thank you for using the coffee machine. Coffee machine turned off.")
+    while input("Type 'on' to turn on the machine: ").lower() != "on":
+        pass
+    print("Coffee machine turned on.")
+
+
+signal.signal(signal.SIGINT, stop_machine)
+
+
+while True:
+    show_menu()
+    selection = input("Auswahl: ").lower()
+
+    if selection == "report":
+        create_report()
+    elif selection in ("replenish", "refill"):
+        replenish()
+    elif selection == "off":
+        print("Coffee machine turned off.")
+        turn_machine_on()
+        continue
+    elif selection not in coffee_menu:
+        print("Invalid selection.")
+    else:
+        item = coffee_menu[selection]
+        missing = missing_resources(item["ingredients"])
+        if missing:
+            missing_names = ", ".join(resource_names[resource] for resource in missing)
+            print("The selected coffee cannot be prepared.")
+            print("Please refill: " + missing_names + ".")
+        else:
+            order_again = serve_coffee(item)
+            if order_again is None:
+                wait_for_continue()
+            elif not order_again:
+                turn_machine_on()
+            continue
+
+    wait_for_continue()
