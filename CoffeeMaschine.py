@@ -203,7 +203,7 @@ def turn_machine_on():
 
 signal.signal(signal.SIGINT, stop_machine)
 
-
+kujeshdfkesdn
 while True:
     show_menu()
     selection = input("Auswahl: ").lower()
