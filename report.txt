@@ -1,0 +1,6 @@
+Coffee Machine Report
+====================
+Water: 1900 ml
+Coffee: 475 g
+Oat milk: 750 ml
+Money collected: 5.00 Euro
