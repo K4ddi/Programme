@@ -1,7 +1,8 @@
+import csv
 from datetime import datetime
+from pathlib import Path
 import signal
 import sys
-
 
 coffee_menu = {
     # Getränke und Zutaten
@@ -36,8 +37,8 @@ resources = {
     "coffee": 500,
     "oat_milk": 1000
 }
-
 resource_capacities = resources.copy()
+
 # Maximale Mengen
 resource_names = {
     "water": "water tank",
@@ -56,6 +57,55 @@ cash_drawer = {
 money_collected = 0.00
 report_file = "report.txt"
 replenishment_log = "replenishment.log"
+state_file = Path("report.csv")
+
+
+def load_state():
+    legacy_cash_total = False
+    try:
+        with state_file.open("r", newline="", encoding="utf-8-sig") as state:
+            for row in csv.reader(state, delimiter=";"):
+                if len(row) != 2:
+                    raise ValueError(f"Invalid row in {state_file}: {row}.")
+
+                name, amount = row
+                name = name.strip().lower().replace(" ", "_")
+                if name == "cash_drawer":
+                    legacy_cash_total = True
+                    continue
+
+                amount = int(amount)
+                if name.startswith("cash_") and name[5:] in cash_drawer:
+                    if amount < 0:
+                        raise ValueError("Coin counts cannot be negative.")
+                    cash_drawer[name[5:]] = amount
+                elif name in resources:
+                    if not 0 <= amount <= resource_capacities[name]:
+                        raise ValueError(f"Invalid amount for {name}: {amount}.")
+                    resources[name] = amount
+                else:
+                    raise ValueError(f"Unknown state value: {name}.")
+    except FileNotFoundError:
+        print("No state file found. Using default values.")
+        return
+
+    if legacy_cash_total:
+        print("Legacy cash total found; using default coin counts.")
+    print(f"Loaded resources: {resources}")
+    print(f"Loaded cash drawer: {cash_drawer}")
+
+
+def save_state():
+    with state_file.open("w", newline="", encoding="utf-8") as state:
+        writer = csv.writer(state, delimiter=";")
+        writer.writerows(
+            (name, amount) for name, amount in resources.items()
+        )
+        writer.writerows(
+            (f"cash_{denomination}", count)
+            for denomination, count in cash_drawer.items()
+        )
+    print(f"Machine state saved to {state_file}.")
 
 
 def missing_resources(ingredients):
@@ -203,6 +253,7 @@ def turn_machine_on():
     print("Coffee machine turned on.")
 
 
+load_state()
 signal.signal(signal.SIGINT, stop_machine)
 
 while True:
@@ -214,6 +265,7 @@ while True:
     elif selection in ("replenish", "refill"):
         replenish()
     elif selection == "off":
+        save_state()
         print("Coffee machine turned off.")
         turn_machine_on()
         continue
