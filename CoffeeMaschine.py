@@ -79,19 +79,21 @@ def refill_resources():
 
 
 def create_report():
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     # Report speichern
     report_lines = [
+        timestamp,
         "Coffee Machine Report",
         "====================",
         f"Water: {resources['water']} ml",
         f"Coffee: {resources['coffee']} g",
         f"Oat milk: {resources['oat_milk']} ml",
-        f"Money collected: {money_collected:.2f} Euro"
+        f"Money collected: {money_collected:.2f} Euro \n"
     ]
     report = "\n".join(report_lines)
 
     print("\n" + report)
-    with open(report_file, "w", encoding="utf-8") as file:
+    with open(report_file, "a", encoding="utf-8") as file:
         file.write(report + "\n")
 
 
